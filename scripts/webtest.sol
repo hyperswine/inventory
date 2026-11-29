@@ -10,9 +10,7 @@ ready log prefix tries =
     line :: rest -> C.need (Try.parseInt (Str.trim (Str.sub line (Str.len prefix) (Str.len line - Str.len prefix))))
   | [] -> _ = sleepMs 100; ready log prefix (tries - 1).
 start argv dir log =
-  stage = P.inDir dir (P.spec (["/bin/sh","-c","log=$1; shift; exec \"$@\" > \"$log\" 2>&1","server",log] + argv));
-  C.need (Proc.start (PipelineSpec [stage] (PipeBytes (Bytes.empty Unit))
-    (PipeCapture 32768) (PipeCapture 32768) 90000 PipeFail)).
+  C.need (P.startLogged log (P.withTimeout 90000 (P.inDir dir (P.spec argv)))).
 request method url headers body =
   bytes = C.need (Utf8.encode body);
   C.need (Http.request (H.withDeadline 5000 H.defaultOptions) (HttpRequest method url headers bytes)).
