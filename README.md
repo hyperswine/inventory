@@ -4,7 +4,7 @@ A standalone household inventory with member login, locations, tags, movement hi
 
 ## Install and run
 
-Tested with Homebrew FP-RISC 0.12.0 on macOS ARM64.
+Needs FP-RISC 0.19.0 or later; until 0.19.0 is released, `fpr` and `sol` built from fprisc `main` at `d9925456` or later. The source declares records with `Record`, which 0.18.0 does not parse. Tested on macOS ARM64 with fprisc `d9925456`.
 
 ```sh
 brew install hyperswine/tap/fprisc
@@ -29,7 +29,7 @@ Builds can take several minutes for the larger applications. Build/test commands
 
 ## The live deployment
 
-The household's copy runs on the Mac mini as the launchd agent `cloud.cswine.inventory`, listening only on its Tailscale address (port 6720). nginx on the Linode terminates TLS for `inv.cswine.cloud` and proxies to it ([deploy/macmini/inv.cswine.cloud.nginx](deploy/macmini/inv.cswine.cloud.nginx) is a copy of that site). From the repository root:
+The household's copy runs on the Mac mini as the launchd agent `cloud.cswine.inventory`, listening only on its Tailscale address (port 6720). nginx on the Linode terminates TLS for `inv.cswine.cloud` and proxies to it ([deploy/macmini/inv.cswine.cloud.nginx](deploy/macmini/inv.cswine.cloud.nginx) is a copy of that site). `deploy` builds with the `fpr` first on `PATH`, so that must be the toolchain named above. From the repository root:
 
 ```sh
 sol deploy/macmini/deploy.sol deploy        # build, copy, back up the log, restart, probe both URLs
@@ -49,4 +49,4 @@ The application is built directly with `fpr build`; its ordinary native executab
 
 ## Source and license
 
-Extracted from [hyperswine/fprisc](https://github.com/hyperswine/fprisc/tree/8a25e670b5a7edf52f1286d294b0d14d053d98dc) at `8a25e670b5a7edf52f1286d294b0d14d053d98dc`. See [ORIGIN.md](ORIGIN.md) for the source map and local changes, and [LICENSE](LICENSE) for the upstream MIT license. No existing application data, private credentials, deployed host configuration or original source checkout is required.
+Extracted from [hyperswine/fprisc](https://github.com/hyperswine/fprisc/tree/d992545670eb7a52f75724278763ecb07370d268) at `d992545670eb7a52f75724278763ecb07370d268` (first extracted at `8a25e670b5a7edf52f1286d294b0d14d053d98dc`). See [ORIGIN.md](ORIGIN.md) for the source map and local changes, and [LICENSE](LICENSE) for the upstream MIT license. No existing application data, private credentials, deployed host configuration or original source checkout is required.

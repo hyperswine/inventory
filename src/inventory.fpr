@@ -53,15 +53,15 @@
 
 B = use "std/browser".
 
-profile base.
+profile extbase.
 
 Live = use "std/live".
 G = use "std/view".
 UI = use "std/ui".
-Appearance = use "std/appearance".
+Appearance = use "lib/appearance".
 LJ = use "std/livejs".
 List = use "std/list".
-Pagination = use "std/pagination".
+Pagination = use "lib/pagination".
 S = use "std/string".
 File = use "std/file".
 Stream = use "std/stream".
@@ -75,7 +75,7 @@ Option = use "std/option".
 Result = use "std/result".
 Order = use "std/order".
 Digest = use "std/digest".
-MutMap = use "std/mutmap".
+Map = use "std/map".
 
 # The fields the page fills when a button is pressed are the LAST ones
 # (G.sendWith): `Login` its name and password, `AddMember` theirs.
@@ -94,14 +94,14 @@ codec = @Msg.
 # `confirm` is the item whose delete is being confirmed (0: none).
 Pane = Type (Items | House | Admin).
 Sort = Type (Recent | ByName | ByPlace).
-Client = { pane : Pane, q : String, sort : Sort, confirm : Int,
+Client = Record { pane : Pane, q : String, sort : Sort, confirm : Int,
            name : String, loc : String, sub : String, desc : String, tags : String,
            user : String, pw : String, tok : String, mname : String, mpw : String, npw : String, cmd : String }.
 client = { pane = Items, q = "", sort = Recent, confirm = 0, name = "", loc = "", sub = "", desc = "", tags = "",
            user = "", pw = "", tok = "", mname = "", mpw = "", npw = "", cmd = "" }.
 
-Move = { at : Int, from : String }.
-Item = { id : Int, name : String, loc : String, sub : String, desc : String, tags : List String,
+Move = Record { at : Int, from : String }.
+Item = Record { id : Int, name : String, loc : String, sub : String, desc : String, tags : List String,
          created : Int, at : Int, by : String, moves : List Move }.
 
 # ---- the model --------------------------------------------------------------------
@@ -300,27 +300,27 @@ replayed m ls = case m.items of
   | _ -> List.fold (fn mm l -> apply { mm | events = mm.events + 1 } l) m ls.
 
 replayOwned m ls =
-  (m2, tbl, order) = List.fold replayLine (m, MutMap.ints Unit, Nil) ls;
+  (m2, tbl, order) = List.fold replayLine (m, Map.Lin.ints Unit, Nil) ls;
   (items, tbl2) = List.fold emitId (Nil, tbl) order;
-  _ = MutMap.free tbl2;
+  _ = Map.Lin.free tbl2;
   { m2 | items = List.reverse items }.
 
 # a deleted id made again sits in the order twice: its newest place wins
-emitId (acc, tbl) id = case MutMap.get id tbl of
-    (Option.Some it, t1) -> (it :: acc, MutMap.remove id t1)
+emitId (acc, tbl) id = case Map.Lin.get id tbl of
+    (Option.Some it, t1) -> (it :: acc, Map.Lin.remove id t1)
   | (Option.None, t1) -> (acc, t1).
 
 replayLine (mm, tbl, order) l = replayOp { mm | events = mm.events + 1 } tbl order (parseLine l).
 replayOp m tbl order (Put it) = replayPut m tbl order False it.
 replayOp m tbl order (Rename it) = replayPut m tbl order True it.
-replayOp m tbl order (Del id _ _) = (m, MutMap.remove id tbl, order).
+replayOp m tbl order (Del id _ _) = (m, Map.Lin.remove id tbl, order).
 replayOp m tbl order op = (applyOp m op, tbl, order).
 
 replayPut m tbl order renamed it =
   m2 = { m | nextId = Int.max m.nextId (it.id + 1) };
-  case MutMap.get it.id tbl of
-      (Option.None, t1) -> (m2, MutMap.insert it.id it t1, it.id :: order)
-    | (Option.Some old, t1) -> (m2, MutMap.insert it.id (merged renamed old it) t1, order).
+  case Map.Lin.get it.id tbl of
+      (Option.None, t1) -> (m2, Map.Lin.insert it.id it t1, it.id :: order)
+    | (Option.Some old, t1) -> (m2, Map.Lin.insert it.id (merged renamed old it) t1, order).
 
 # The pending lines, oldest first, in ONE write: a command (Live.Append) that
 # std/live performs in event order, before any tab sees the change.  A write
@@ -561,16 +561,16 @@ suggestJson user items =
 # the first spelling of each value, ignoring case and the empty one
 # (the lower-case spellings seen so far are a linear set, std/mutmap)
 uniqueCi xs =
-  (out, seen) = List.fold uniqStep (Nil, MutMap.strings Unit) xs;
-  _ = MutMap.free seen;
+  (out, seen) = List.fold uniqStep (Nil, Map.Lin.strings Unit) xs;
+  _ = Map.Lin.free seen;
   List.reverse out.
 
 uniqStep (acc, seen) x | strlen x == 0 = (acc, seen).
 uniqStep (acc, seen) x =
   k = S.toLower x;
-  case MutMap.member k seen of
+  case Map.Lin.member k seen of
       (True, s1) -> (acc, s1)
-    | (False, s1) -> (x :: acc, MutMap.insert k Unit s1).
+    | (False, s1) -> (x :: acc, Map.Lin.insert k Unit s1).
 
 # ---- the console: the data, live -------------------------------------------------------------------
 # A command and what it answered go on this tab's console (the newest 40
@@ -1135,12 +1135,12 @@ importFirestore path store =
 # the imported items whose name and place (ignoring case) no item here has: the
 # items here go into a linear set of those keys once, then each is one lookup
 notHere items its =
-  here = List.fold (fn s x -> MutMap.insert (placeKey x) Unit s) (MutMap.strings Unit) items;
+  here = List.fold (fn s x -> Map.Lin.insert (placeKey x) Unit s) (Map.Lin.strings Unit) items;
   (keep, h2) = List.fold keepNew (Nil, here) its;
-  _ = MutMap.free h2;
+  _ = Map.Lin.free h2;
   List.reverse keep.
 
-keepNew (acc, here) it = case MutMap.member (placeKey it) here of
+keepNew (acc, here) it = case Map.Lin.member (placeKey it) here of
     (True, h1) -> (acc, h1)
   | (False, h1) -> (it :: acc, h1).
 
