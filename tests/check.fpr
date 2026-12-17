@@ -1,3 +1,4 @@
+profile extbase.
 App = use "../src/inventory".
 Digest = use "std/digest".
 List = use "std/list".

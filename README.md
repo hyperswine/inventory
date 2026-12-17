@@ -4,10 +4,11 @@ A standalone household inventory with member login, locations, tags, movement hi
 
 ## Install and run
 
-Tested with Homebrew FP-RISC 0.12.0 on macOS ARM64.
+Use FP-RISC 0.24.0-dev with the unified MVU driver. Until a release includes
+it, build FP-RISC from main and put its `fpr` and `sol` on your PATH.
 
 ```sh
-brew install hyperswine/tap/fprisc
+fpr --version
 git clone https://github.com/hyperswine/inventory.git
 cd inventory
 sol project.sol build

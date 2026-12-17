@@ -87,7 +87,7 @@ pullData u =
   _ = C.command ["scp", "-q", mini + ":inventory/inventory.log", "data/inventory.log"];
   print (C.command ["wc", "-l", "data/inventory.log"]).
 
-> _ = atRoot Unit;
+>! _ = atRoot Unit;
   case args Unit of
     ["deploy"] -> _ = build Unit; install Unit
   | ["install"] -> install Unit
