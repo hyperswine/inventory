@@ -4,8 +4,8 @@ A standalone household inventory with member login, locations, tags, movement hi
 
 ## Install and run
 
-Use FP-RISC 0.24.0-dev with the unified MVU driver. Until a release includes
-it, build FP-RISC from main and put its `fpr` and `sol` on your PATH.
+Use FP-RISC 0.24.0 or later, for the unified MVU driver, and put its `fpr` and
+`sol` on your PATH.
 
 ```sh
 fpr --version

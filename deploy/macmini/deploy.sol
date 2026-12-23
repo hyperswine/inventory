@@ -36,7 +36,7 @@ backup = ["mkdir -p backups",
 
 # a bash script on the Mac mini, sent on ssh's stdin, its output shown as it runs
 remote lines =
-  script = Str.join "\n" (["set -euo pipefail", "cd ~/inventory"] + lines) + "\n";
+  script = String.join "\n" (["set -euo pipefail", "cd ~/inventory"] + lines) + "\n";
   code = C.need (Proc.streamNow (P.withTimeout 180000 (P.withStdin script (P.spec ["ssh", mini, "/bin/bash", "-s"]))));
   C.check "the Mac mini step failed (exit {code})" (code == 0).
 
@@ -74,11 +74,11 @@ status u =
 
 # only plain names reach the remote shell
 nameCode c = (c >= 97 and c <= 122) or (c >= 65 and c <= 90) or (c >= 48 and c <= 57) or c == 45 or c == 95 or c == 46.
-plain name = Str.len name > 0 and List.all nameCode (Str.codes name).
+plain name = String.len name > 0 and List.all nameCode (String.codes name).
 
 member name =
   _ = C.check "a member name is letters, digits, - _ ." (plain name);
-  bash = Str.join "; " (["set -e", "cd ~/inventory", "read -rsp \"new password for " + name + ": \" p", "echo"] + stop
+  bash = String.join "; " (["set -e", "cd ~/inventory", "read -rsp \"new password for " + name + ": \" p", "echo"] + stop
                         + ["INV_PASSWORD=\"$p\" ./inventory --store=inventory.log --member=" + name] + start);
   C.live ["ssh", "-t", mini, "/bin/bash -c '" + bash + "'"].
 

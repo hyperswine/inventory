@@ -4,10 +4,10 @@ H = use "sol/lib/http".
 ready : String -> String -> (tries : Int | measure tries) -> Int .
 ready log prefix tries | tries <= 0 = error "server did not become ready; see {log}".
 ready log prefix tries =
-  lines = Str.split 10 (readNow log);
-  matches = List.filter (Str.startsWith prefix) lines;
+  lines = String.split 10 (readNow log);
+  matches = List.filter (String.startsWith prefix) lines;
   case matches of
-    line :: rest -> C.need (Try.parseInt (Str.trim (Str.sub line (Str.len prefix) (Str.len line - Str.len prefix))))
+    line :: rest -> C.need (Try.parseInt (String.trim (String.sub line (String.len prefix) (String.len line - String.len prefix))))
   | [] -> _ = sleepMs 100; ready log prefix (tries - 1).
 start argv dir log =
   C.need (P.startLogged log (P.withTimeout 90000 (P.inDir dir (P.spec argv)))).
