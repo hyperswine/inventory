@@ -111,7 +111,7 @@ Item = Record { id : Int, name : String, loc : String, sub : String, desc : Stri
 initModel = { items = Nil, nextId = 1, members = Nil, devices = Nil, pend = Nil, events = 0, skipped = 0,
               fails = Nil, sess = Nil, booted = 0, path = "", prof = noProf }.
 noDraft = { name = "", loc = "", sub = "", desc = "", tags = "" }.
-noSess = { sid = 0, clientReady = False, user = "", toast = "", role = "", tn = 0, editing = 0 - 1, q = "", sort = Recent, page = 0, pane = Items, con = Nil,
+noSess = { sid = 0, user = "", toast = "", role = "", tn = 0, editing = 0 - 1, q = "", sort = Recent, page = 0, pane = Items, con = Nil,
            tried = "", theme = 1, d = noDraft }.
 
 # the tags offered while editing, before the household has its own
@@ -468,7 +468,7 @@ mirror m sid c =
   q = c.q |> S.trim |> S.left 100;
   # a new search or a new order starts at the first page
   page = if q == s0.q and c.sort == s0.sort then s0.page else 0;
-  s = { s0 | clientReady = True, q = q, sort = c.sort, page = page, pane = c.pane,
+  s = { s0 | q = q, sort = c.sort, page = page, pane = c.pane,
              d = { name = c.name, loc = c.loc, sub = c.sub, desc = c.desc, tags = c.tags } };
   resume m sid s c.tok.
 
@@ -494,7 +494,7 @@ withUser sid _ m _ = refuse m sid "no such action".
 
 signOut m sid s =
   m2 = if String.len s.tried > 0 then commit m (undeviceLine (Digest.sha256 s.tried) (Clock.now Unit)) else m;
-  (sPut m2 { noSess | sid = sid, clientReady = True }, [setLocals sid [G.assign @Client.tok "", G.assign @Client.pane Items]]).
+  (forget m2 sid, [setLocals sid [G.assign @Client.tok "", G.assign @Client.pane Items]]).
 
 # ---- items ---------------------------------------------------------------------------------
 
@@ -795,7 +795,7 @@ ranked xs =
 
 firsts kcs = List.map (fn kc -> (k, _) = kc; k) kcs.
 
-noView = { clientReady = False, signed = 0, user = "", toast = "", role = "", theme = 1, editing = 0 - 1, items = Nil, total = 0, shown = 0,
+noView = { signed = 0, user = "", toast = "", role = "", theme = 1, editing = 0 - 1, items = Nil, total = 0, shown = 0,
            page = 0, pages = 1, first = 0, q = "", places = Nil, tags = Nil, quick = Nil, members = Nil, devices = 0, online = 0,
            events = 0, booted = 0, con = Nil, nplaces = 0, ntags = 0, ndevices = 0, skipped = 0, pageSize = 0, keep = 0,
            prof = noProf, mem = Nil, grows = (0, 0), harts = 0 }.
@@ -806,7 +806,7 @@ noView = { clientReady = False, signed = 0, user = "", toast = "", role = "", th
 project size keep sid m =
   s = sGet m.sess sid;
   if s.user == "" then
-    { noView | clientReady = s.clientReady, toast = s.toast, role = s.role, theme = s.theme }
+    { noView | toast = s.toast, role = s.role, theme = s.theme }
   else
     hits = m.items |> List.filter (matches (S.toLower s.q)) |> sorted s.sort;
     n = List.length hits;
@@ -814,7 +814,7 @@ project size keep sid m =
     onAdmin = s.pane == Admin;
     places = m.items |> List.map (fn it -> it.loc) |> ranked |> firsts;
     tags = m.items |> List.concatMap (fn it -> it.tags) |> ranked |> firsts;
-    { clientReady = True, signed = 1, user = s.user, toast = s.toast, role = s.role, theme = s.theme, editing = s.editing,
+    { signed = 1, user = s.user, toast = s.toast, role = s.role, theme = s.theme, editing = s.editing,
       items = hits |> List.drop page.first |> List.take size, total = List.length m.items, shown = n,
       page = page.index, pages = page.pages, first = page.first, q = s.q,
       places = List.take 8 places, tags = List.take 12 tags,
@@ -855,7 +855,7 @@ noRender = { st = noStat, hits = 0, misses = 0, kept = 0 }.
 view keep _ v old =
   (cardsOld, rs) = old;
   if v.signed == 0 then
-    (G.renderStyled (root v (if v.clientReady then [loginView v] else Nil)), old)
+    (G.renderStyled (root v [loginView v]), old)
   else
     t0 = Sys.timeUs Unit;
     (cards, cc) = G.cacheMany (fn it -> "{it.id}") itemCard v.items (G.cacheBegin "inventory-card-v1" verify cardsOld);
@@ -873,6 +873,22 @@ overline = { UI.txt | size = UI.Overline, tone = UI.Muted }.
 caption = { UI.txt | size = UI.Caption, tone = UI.Muted }.
 btn label attrs = UI.button pill attrs label.
 primary label attrs = UI.button { pill | kind = UI.Primary } attrs label.
+
+loadingView _ =
+  UI.card { UI.panel | raised = True, gap = 3, pad = 5 }
+    [ UI.label overline "home inventory"
+    , UI.label { UI.txt | size = UI.Hero } "Loading"
+    , UI.label caption "Checking this device..." ].
+
+initFailView why =
+  UI.card { UI.panel | raised = True, gap = 3, pad = 5 }
+    [ UI.label overline "home inventory"
+    , UI.label { UI.txt | size = UI.Hero } "Could not start"
+    , UI.text { caption | tone = UI.Warning } why
+    , primary "try again" [Live.retryInit] ].
+
+initView _ = G.renderStyled (root noView [loadingView Unit]).
+failView _ why = G.renderStyled (root noView [initFailView why]).
 
 loginView v =
   UI.card { UI.panel | raised = True, gap = 3, pad = 5 }
@@ -1062,7 +1078,7 @@ sampleItem = { id = 1, name = "USB-C cable", loc = "study", sub = "top drawer", 
 sampleView = { noView | signed = 1, user = "sam", toast = "sample", role = "ok", editing = 0, items = [sampleItem], total = 41, shown = 41,
                page = 1, pages = 3, first = 20, q = "x", places = ["study"], tags = ["cables"], quick = quickTags, members = ["sam"], devices = 2,
                con = ["> help"] }.
-cssAll _ = UI.css (G.El "div" Nil [root sampleView (signedIn sampleView [itemCard sampleItem, empty sampleView] noRender), loginView sampleView]).
+cssAll _ = UI.css (G.El "div" Nil [root sampleView (signedIn sampleView [itemCard sampleItem, empty sampleView] noRender), loginView sampleView, loadingView Unit, initFailView "error"]).
 
 # The page's own script: the remembered device.  Once the client has painted,
 # the token from localStorage goes into the hidden `tok` input (so it is
@@ -1222,7 +1238,9 @@ serveApp store v =
     init = boot o store, update = update o.journal, subs = subs, fields = Nil, codec = codec,
     project = project size keep, same = (fn a b -> a == b),
     view = view keep, cache = (G.cacheEmpty Unit, noRender), css = cssAll };
-  _ = Mvu.run (Live.driver (Live.projected cfg UI.body (fn _ -> Unit) spec)) (Live.application spec);
+  initCfg = { msg = ClientState client, sources = ["inventory-device"], timeoutMs = 5000, failOnRefusal = False,
+              initView = initView, failView = failView, ready = Live.initOnSnapshot };
+  _ = Mvu.run (Live.driver (Live.withClientInit initCfg (Live.projected cfg UI.body (fn _ -> Unit) spec))) (Live.application spec);
   0.
 
 main =
