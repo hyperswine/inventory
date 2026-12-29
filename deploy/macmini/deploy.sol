@@ -47,19 +47,19 @@ probe label url =
   | Err why -> print "{label} {url} -> not answering ({why})".
 
 probes u =
-  _ = probe "direct" direct;
+  probe "direct" direct >>
   probe "public" public.
 
 atRoot u = C.check "run this from the repository root" (P.succeeded (Proc.runNow (P.spec ["/bin/test", "-f", "project.sol"]))).
 
 build u =
-  _ = C.setup Unit;
+  C.setup Unit >>
   print (C.command ["fpr", "build", "src/inventory.fpr", "-o", "build/inventory"]).
 
 install u =
-  _ = C.command ["ssh", mini, "mkdir -p ~/inventory/backups ~/Library/LaunchAgents"];
-  _ = C.command ["scp", "-q", "build/inventory", mini + ":inventory/inventory.new"];
-  _ = C.command ["scp", "-q", "deploy/macmini/" + agent + ".plist", mini + ":Library/LaunchAgents/" + agent + ".plist"];
+  _ = C.command ["ssh", mini, "mkdir -p ~/inventory/backups ~/Library/LaunchAgents"] >>
+      C.command ["scp", "-q", "build/inventory", mini + ":inventory/inventory.new"] >>
+      C.command ["scp", "-q", "deploy/macmini/" + agent + ".plist", mini + ":Library/LaunchAgents/" + agent + ".plist"];
   _ = remote (backup + ["if [ -f inventory ]; then cp -p inventory inventory.prev; fi", "mv inventory.new inventory"] + stop + start);
   probes Unit.
 
@@ -77,14 +77,14 @@ nameCode c = (c >= 97 and c <= 122) or (c >= 65 and c <= 90) or (c >= 48 and c <
 plain name = String.len name > 0 and List.all nameCode (String.codes name).
 
 member name =
-  _ = C.check "a member name is letters, digits, - _ ." (plain name);
+  C.check "a member name is letters, digits, - _ ." (plain name);
   bash = String.join "; " (["set -e", "cd ~/inventory", "read -rsp \"new password for " + name + ": \" p", "echo"] + stop
                         + ["INV_PASSWORD=\"$p\" ./inventory --store=inventory.log --member=" + name] + start);
   C.live ["ssh", "-t", mini, "/bin/bash -c '" + bash + "'"].
 
 pullData u =
-  _ = C.setup Unit;
-  _ = C.command ["scp", "-q", mini + ":inventory/inventory.log", "data/inventory.log"];
+  C.setup Unit >>
+  C.command ["scp", "-q", mini + ":inventory/inventory.log", "data/inventory.log"] >>
   print (C.command ["wc", "-l", "data/inventory.log"]).
 
 >! _ = atRoot Unit;
