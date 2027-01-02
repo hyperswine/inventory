@@ -1,0 +1,4 @@
+# Expected: VIOLATED visibleIsCommitted
+import "inventory-journal-common.srs".
+pending old old --> pending old new. [broadcastBeforeAppend]
+pending old new --> complete new new. [appendAfterVisibility]

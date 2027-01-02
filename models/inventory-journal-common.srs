@@ -1,0 +1,18 @@
+# inventory.fpr flush / wrote and Live.Append. One pending event,
+# one observer, crash before or after append. A torn tail replays as old.
+# Phase, recoverable prefix, last acknowledged view.
+init = clean old old.
+clean old old --> pending old old. [edit]
+pending old V --> stopped old V. [writeFailed]
+pending old V --> stopped torn V. [interruptedAppend]
+complete new V --> stopped new V. [crashAfterWrite]
+complete new V --> clean new new. [broadcast]
+stopped torn V --> replay old V. [truncateTail]
+stopped old V --> replay old V. [restoreOld]
+stopped new V --> replay new V. [restoreNew]
+replay D V --> clean D D. [restart]
+P D old ghost = false.
+P new new ghost = false.
+P old new ghost = true.
+P torn new ghost = true.
+check always not ghost. [visibleIsCommitted]
