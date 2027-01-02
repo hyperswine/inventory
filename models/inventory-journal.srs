@@ -1,0 +1,4 @@
+# Expected: VERIFIED visibleIsCommitted
+import "inventory-journal-common.srs".
+# A failed append stops the process before any client sees the edit.
+pending old old --> complete new old. [commitBeforeVisibility]
